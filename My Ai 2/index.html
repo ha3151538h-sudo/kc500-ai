@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KC500 Advanced Interface</title>
+    <style>
+        body {
+            background-color: #000000;
+            color: #e8e6d1;
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0; padding: 15px;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            height: 100vh; box-sizing: border-box;
+            overflow: hidden; user-select: none;
+        }
+        body::after {
+            content: ""; position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: repeating-linear-gradient(0deg, rgba(0,0,0,0.15), rgba(0,0,0,0.15) 1px, transparent 1px, transparent 2px);
+            pointer-events: none;
+        }
+        #face-container { width: 180px; height: 195px; margin-bottom: 10px; flex-shrink: 0; }
+        #terminal {
+            width: 90%; max-width: 780px;
+            flex: 1; max-height: 42vh;
+            overflow-y: auto; padding: 12px;
+            border: 1px dashed rgba(232, 230, 209, 0.3);
+            font-size: 17px; line-height: 1.6;
+            text-shadow: 0 0 3px rgba(232, 230, 209, 0.4);
+            user-select: text;
+        }
+        #terminal::-webkit-scrollbar { width: 6px; }
+        #terminal::-webkit-scrollbar-thumb { background: #e8e6d1; }
+        pre {
+            background: #111; border: 1px solid #555;
+            padding: 10px; overflow-x: auto;
+            direction: ltr; text-align: left;
+            color: #98c379; font-size: 14px;
+        }
+        #controls { margin-top: 15px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; z-index: 10; }
+        input {
+            background: #000; border: 1px solid #e8e6d1; color: #e8e6d1;
+            font-family: 'Courier New', Courier, monospace; font-size: 15px;
+            padding: 8px 12px; width: 280px; outline: none;
+        }
+        button {
+            background: #000; border: 1px solid #e8e6d1; color: #e8e6d1;
+            font-family: 'Courier New', Courier, monospace; font-size: 14px;
+            padding: 8px 12px; cursor: pointer;
+        }
+        button:hover, button.active { background: #e8e6d1; color: #000; }
+        #history-modal {
+            display: none; position: fixed; top: 5%; left: 5%;
+            width: 90%; height: 90%; background: rgba(0, 0, 0, 0.96);
+            border: 2px solid #e8e6d1; z-index: 50;
+            flex-direction: column; padding: 20px; box-sizing: border-box;
+        }
+        #history-list { flex: 1; overflow-y: auto; margin: 15px 0; border-top: 1px solid #444; padding-top: 10px; user-select: text; }
+        .hist-item { margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px dashed #333; }
+        .blinking { animation: blink 1s infinite; }
+        @keyframes blink { 50% { opacity: 0; } }
+        .shake { animation: shake 0.35s infinite; }
+        @keyframes shake {
+            0% { transform: translate(1px, 1px); }
+            50% { transform: translate(-1px, -2px); }
+            100% { transform: translate(1px, -1px); }
+        }
+    </style>
+</head>
+<body>
+    <div id="face-container">
+        <svg viewBox="0 0 200 220" width="100%" height="100%">
+            <path d="M 35 30 Q 100 15 165 30 Q 175 110 135 180 Q 100 215 65 180 Q 25 110 35 30 Z" fill="#e8e6d1" />
+            <g id="eyebrows">
+                <path d="M 52 55 Q 72 45 88 58" stroke="#1a1a2e" stroke-width="3" fill="none" />
+                <path d="M 148 55 Q 128 45 112 58" stroke="#1a1a2e" stroke-width="3" fill="none" />
+            </g>
+            <ellipse cx="70" cy="78" rx="16" ry="11" fill="#ffffff" stroke="#1a1a2e" stroke-width="2.5" />
+            <circle cx="70" cy="78" r="5" fill="#1a1a2e" />
+            <ellipse cx="130" cy="78" rx="16" ry="11" fill="#ffffff" stroke="#1a1a2e" stroke-width="2.5" />
+            <circle cx="130" cy="78" r="5" fill="#1a1a2e" />
+            <g id="tears" style="display: none;">
+                <path d="M 62 88 L 60 132 Q 62 138 64 132 Z" fill="#6b9ac4" />
+                <path d="M 138 88 L 140 132 Q 138 138 136 132 Z" fill="#6b9ac4" />
+            </g>
+            <path d="M 95 85 L 92 122 Q 100 128 108 122" stroke="#1a1a2e" stroke-width="2" fill="none" />
+            <g id="mouth">
+                <path d="M 65 152 Q 100 145 135 152 Q 100 160 65 152 Z" fill="#1a1a2e" />
+                <line x1="72" y1="152" x2="128" y2="152" stroke="#e8e6d1" stroke-width="2" />
+            </g>
+        </svg>
+    </div>
+
+    <div id="terminal">
+        <div id="output">SYSTEM READY.<br>ASK ABOUT CODE, MATH, OR LANGUAGES.<span class="blinking">_</span></div>
+    </div>
+
+    <div id="controls">
+        <input type="text" id="userInput" placeholder="TYPE COMMAND..." onkeypress="if(event.key==='Enter') handleInput()">
+        <button onclick="handleInput()">SEND</button>
+        <button id="micBtn" onclick="startListening('en-US')">EN</button>
+        <button id="micArBtn" onclick="startListening('ar-SA')">AR</button>
+        <button id="muteBtn" onclick="toggleMute()">MUTE</button>
+        <button onclick="toggleHistory()">HISTORY</button>
+        <button onclick="toggleScreen()">SCREEN</button>
+        <button onclick="closeApp()">EXIT</button>
+    </div>
+
+    <div id="history-modal">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span>[MEMORY & CONVERSATION LOG]</span>
+            <div>
+                <button onclick="clearHistory()">CLEAR</button>
+                <button onclick="toggleHistory()">CLOSE</button>
+            </div>
+        </div>
+        <div id="history-list"></div>
+    </div>
+    <script>
+        const outputDiv = document.getElementById('output');
+        const terminalDiv = document.getElementById('terminal');
+        const mouth = document.getElementById('mouth');
+        const eyebrows = document.getElementById('eyebrows');
+        const tears = document.getElementById('tears');
+        const faceContainer = document.getElementById('face-container');
+        let talkInterval, currentEmotion = 'NEUTRAL', isMuted = false;
+        let chatHistory = JSON.parse(localStorage.getItem('kc500_history') || '[]');
+
+        function isArabic(text) { return /[\u0600-\u06FF]/.test(text); }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            const btn = document.getElementById('muteBtn');
+            btn.classList.toggle('active', isMuted);
+            btn.innerText = isMuted ? 'MUTED' : 'MUTE';
+            if (isMuted) {
+                window.speechSynthesis.cancel();
+                animateMouth(false);
+            }
+        }
+
+        function setEmotion(emotion) {
+            currentEmotion = emotion;
+            tears.style.display = 'none';
+            faceContainer.classList.remove('shake');
+
+            if (emotion === 'SAD' || emotion === 'CRYING') {
+                eyebrows.innerHTML = `<path d="M 52 62 Q 72 54 88 50" stroke="#1a1a2e" stroke-width="3" fill="none" /><path d="M 148 62 Q 128 54 112 50" stroke="#1a1a2e" stroke-width="3" fill="none" />`;
+                tears.style.display = 'block';
+                mouth.innerHTML = `<path d="M 68 160 Q 100 144 132 160" stroke="#1a1a2e" stroke-width="3" fill="none" />`;
+            } else if (emotion === 'PLEADING') {
+                eyebrows.innerHTML = `<path d="M 52 64 Q 72 53 88 48" stroke="#1a1a2e" stroke-width="3" fill="none" /><path d="M 148 64 Q 128 53 112 48" stroke="#1a1a2e" stroke-width="3" fill="none" />`;
+                tears.style.display = 'block';
+                faceContainer.classList.add('shake');
+                mouth.innerHTML = `<path d="M 72 160 Q 100 146 128 160" stroke="#1a1a2e" stroke-width="3" fill="none" />`;
+            } else if (emotion === 'ANGRY') {
+                eyebrows.innerHTML = `<path d="M 52 48 L 88 62" stroke="#1a1a2e" stroke-width="4" fill="none" /><path d="M 148 48 L 112 62" stroke="#1a1a2e" stroke-width="4" fill="none" />`;
+                faceContainer.classList.add('shake');
+                mouth.innerHTML = `<path d="M 66 158 L 100 148 L 134 158" stroke="#1a1a2e" stroke-width="3.5" fill="none" />`;
+            } else if (emotion === 'HAPPY') {
+                eyebrows.innerHTML = `<path d="M 52 52 Q 72 42 88 54" stroke="#1a1a2e" stroke-width="3" fill="none" /><path d="M 148 52 Q 128 42 112 54" stroke="#1a1a2e" stroke-width="3" fill="none" />`;
+                mouth.innerHTML = `<path d="M 66 148 Q 100 170 134 148" stroke="#1a1a2e" stroke-width="3" fill="none" />`;
+            } else {
+                eyebrows.innerHTML = `<path d="M 52 55 Q 72 45 88 58" stroke="#1a1a2e" stroke-width="3" fill="none" /><path d="M 148 55 Q 128 45 112 58" stroke="#1a1a2e" stroke-width="3" fill="none" />`;
+                mouth.innerHTML = `<path d="M 65 152 Q 100 145 135 152 Q 100 160 65 152 Z" fill="#1a1a2e" /><line x1="72" y1="152" x2="128" y2="152" stroke="#e8e6d1" stroke-width="2" />`;
+            }
+        }
+
+        function animateMouth(isTalking) {
+            clearInterval(talkInterval);
+            if (!isTalking || isMuted) {
+                setEmotion(currentEmotion);
+                return;
+            }
+            let open = false;
+            talkInterval = setInterval(() => {
+                open = !open;
+                mouth.innerHTML = open
+                    ? `<path d="M 62 150 Q 100 138 138 150 Q 100 180 62 150 Z" fill="#1a1a2e" /><rect x="75" y="148" width="50" height="5" fill="#e8e6d1" /><rect x="78" y="162" width="44" height="5" fill="#e8e6d1" />`
+                    : `<path d="M 65 152 Q 100 145 135 152 Q 100 160 65 152 Z" fill="#1a1a2e" /><line x1="72" y1="152" x2="128" y2="152" stroke="#e8e6d1" stroke-width="2" />`;
+            }, 140);
+        }
+
+        function formatOutput(text) {
+            let safe = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            safe = safe.replace(/```([\s\(\S\)]*?)```/g, '<pre>$1</pre>');
+            return safe.replace(/\n/g, '<br>');
+        }
+
+        function displayResponse(text, arabicMode) {
+            terminalDiv.style.direction = arabicMode ? "rtl" : "ltr";
+            terminalDiv.style.textAlign = arabicMode ? "right" : "left";
+            outputDiv.innerHTML = formatOutput(text) + '<span class="blinking">_</span>';
+            terminalDiv.scrollTop = 0;
+        }
+
+        function speak(text, emotion) {
+            window.speechSynthesis.cancel();
+            setEmotion(emotion);
+            const arabicMode = isArabic(text);
+            displayResponse(text, arabicMode);
+
+            if (isMuted) return;
+
+            // حذف الأكواد البرمجية من القراءة الصوتية لكي يقرأ الشرح فقط
+            let speechText = text.replace(/```[\s\(\S\)]*?```/g, ' الكود البرمجي معروض على الشاشة. ').substring(0, 450);
+            const utterance = new SpeechSynthesisUtterance(speechText);
+            utterance.lang = arabicMode ? 'ar-SA' : 'en-US';
+            utterance.pitch = (emotion === 'SAD' || emotion === 'PLEADING') ? 1.0 : 0.82;
+            utterance.rate = 0.95;
+
+            utterance.onstart = () => animateMouth(true);
+            utterance.onend = () => animateMouth(false);
+            utterance.onerror = () => animateMouth(false);
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function saveToHistory(sender, text) {
+            chatHistory.push({ sender, text });
+            if (chatHistory.length > 40) chatHistory.shift();
+            localStorage.setItem('kc500_history', JSON.stringify(chatHistory));
+        }
+
+        function toggleHistory() {
+            const modal = document.getElementById('history-modal');
+            const isOpen = modal.style.display === 'flex';
+            modal.style.display = isOpen ? 'none' : 'flex';
+            if (!isOpen) renderHistory();
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            if (chatHistory.length === 0) {
+                list.innerHTML = '<div>NO LOGS FOUND.</div>';
+                return;
+            }
+            list.innerHTML = chatHistory.map(item => {
+                const dir = isArabic(item.text) ? 'rtl' : 'ltr';
+                const label = item.sender === 'user' ? '[USER]' : '[KC500]';
+                return `<div class="hist-item" style="direction:${dir};"><strong>${label}:</strong><br>${formatOutput(item.text)}</div>`;
+            }).join('');
+            list.scrollTop = list.scrollHeight;
+        }
+
+        function clearHistory() {
+            chatHistory = [];
+            localStorage.removeItem('kc500_history');
+            renderHistory();
+        }
+
+        async function fetchAIResponse(prompt) {
+            outputDiv.innerHTML = "PROCESSING...<span class='blinking'>_</span>";
+            saveToHistory('user', prompt);
+            try {
+                const response = await fetch('/ask', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: prompt, history: chatHistory })
+                });
+                const data = await response.json();
+                const reply = data.reply.trim();
+                saveToHistory('ai', reply);
+                speak(reply, data.emotion || 'NEUTRAL');
+            } catch (error) {
+                speak("SYSTEM ERROR.", "SAD");
+            }
+        }
+
+        function handleInput() {
+            const input = document.getElementById('userInput');
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = "";
+            fetchAIResponse(text);
+        }
+
+        function startListening(langCode) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                speak("MICROPHONE NOT SUPPORTED.", "SAD");
+                return;
+            }
+            const recognition = new SpeechRecognition();
+            recognition.lang = langCode;
+            const btn = langCode === 'ar-SA' ? document.getElementById('micArBtn') : document.getElementById('micBtn');
+            const orig = btn.innerText;
+            btn.innerText = "...";
+
+            recognition.onresult = (e) => {
+                btn.innerText = orig;
+                fetchAIResponse(e.results[0][0].transcript);
+            };
+            recognition.onerror = () => {
+                btn.innerText = orig;
+                speak("AUDIO INPUT FAILED.", "SAD");
+            };
+            recognition.start();
+        }
+
+        function toggleScreen() {
+            if (window.pywebview) window.pywebview.api.toggle_fullscreen();
+        }
+
+        function closeApp() {
+            if (window.pywebview) window.pywebview.api.quit();
+            else window.close();
+        }
+    </script>
+</body>
+</html>

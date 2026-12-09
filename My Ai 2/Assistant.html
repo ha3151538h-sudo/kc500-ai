@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>KC500 Interactive Interface</title>
+    <style>
+        body {
+            background-color: #000000;
+            color: #e8e6d1;
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+        /* تأثير شاشة التلفاز القديمة */
+        body::after {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+        }
+        #face-container {
+            width: 260px;
+            height: 280px;
+            margin-bottom: 20px;
+        }
+        #terminal {
+            width: 80%;
+            max-width: 650px;
+            text-align: left;
+            font-size: 18px;
+            line-height: 1.5;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            min-height: 140px;
+            text-shadow: 0 0 4px rgba(232, 230, 209, 0.5);
+        }
+        #controls {
+            margin-top: 25px;
+            display: flex;
+            gap: 10px;
+            z-index: 10;
+        }
+        input {
+            background: #000;
+            border: 1px solid #e8e6d1;
+            color: #e8e6d1;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 16px;
+            padding: 8px 12px;
+            width: 300px;
+            outline: none;
+        }
+        button {
+            background: #000;
+            border: 1px solid #e8e6d1;
+            color: #e8e6d1;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 16px;
+            padding: 8px 16px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #e8e6d1;
+            color: #000;
+        }
+        .blinking {
+            animation: blink 1s infinite;
+        }
+        @keyframes blink {
+            50% { opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="face-container">
+        <svg viewBox="0 0 200 220" width="100%" height="100%">
+            <!-- شكل الوجه الخارجي -->
+            <path d="M 35 30 Q 100 15 165 30 Q 175 110 135 180 Q 100 215 65 180 Q 25 110 35 30 Z" fill="#e8e6d1" />
+            <!-- الحواجب -->
+            <path d="M 52 55 Q 72 45 88 58" stroke="#1a1a2e" stroke-width="3" fill="none" />
+            <path d="M 148 55 Q 128 45 112 58" stroke="#1a1a2e" stroke-width="3" fill="none" />
+            <!-- العيون -->
+            <ellipse cx="70" cy="78" rx="16" ry="11" fill="#ffffff" stroke="#1a1a2e" stroke-width="2.5" />
+            <circle cx="70" cy="78" r="5" fill="#1a1a2e" />
+            <ellipse cx="130" cy="78" rx="16" ry="11" fill="#ffffff" stroke="#1a1a2e" stroke-width="2.5" />
+            <circle cx="130" cy="78" r="5" fill="#1a1a2e" />
+            <!-- الأنف -->
+            <path d="M 95 85 L 92 122 Q 100 128 108 122" stroke="#1a1a2e" stroke-width="2" fill="none" />
+            <!-- الفم والأسنان (يتحرك عند الكلام) -->
+            <g id="mouth">
+                <path d="M 65 152 Q 100 145 135 152 Q 100 160 65 152 Z" fill="#1a1a2e" />
+                <line x1="72" y1="152" x2="128" y2="152" stroke="#e8e6d1" stroke-width="2" />
+            </g>
+        </svg>
+    </div>
+
+    <div id="terminal">
+        <div id="output">SYSTEM READY.<br>CLICK START OR TYPE BELOW.<span class="blinking">_</span></div>
+    </div>
+
+    <div id="controls">
+        <input type="text" id="userInput" placeholder="TYPE COMMAND..." onkeypress="if(event.key==='Enter') handleInput()">
+        <button onclick="handleInput()">SEND</button>
+        <button id="micBtn" onclick="startListening()">SPEAK</button>
+        <button onclick="toggleFullScreen()">FULLSCREEN</button>
+    </div>
+
+    <script>
+        const outputDiv = document.getElementById('output');
+        const mouth = document.getElementById('mouth');
+        let talkInterval;
+
+        // دالة تحريك الفم مع الصوت
+        function animateMouth(isTalking) {
+            clearInterval(talkInterval);
+            if (!isTalking) {
+                mouth.innerHTML = `<path d="M 65 152 Q 100 145 135 152 Q 100 160 65 152 Z" fill="#1a1a2e" />
+                                   <line x1="72" y1="152" x2="128" y2="152" stroke="#e8e6d1" stroke-width="2" />`;
+                return;
+            }
+            let open = false;
+            talkInterval = setInterval(() => {
+                open = !open;
+                if (open) {
+                    mouth.innerHTML = `<path d="M 62 150 Q 100 138 138 150 Q 100 180 62 150 Z" fill="#1a1a2e" />
+                                       <rect x="75" y="148" width="50" height="5" fill="#e8e6d1" />
+                                       <rect x="78" y="162" width="44" height="5" fill="#e8e6d1" />`;
+                } else {
+                    mouth.innerHTML = `<path d="M 65 152 Q 100 145 135 152 Q 100 160 65 152 Z" fill="#1a1a2e" />
+                                       <line x1="72" y1="152" x2="128" y2="152" stroke="#e8e6d1" stroke-width="2" />`;
+                }
+            }, 140);
+        }
+
+        // دالة الكتابة التدريجية على الشاشة السوداء
+        function typeText(text) {
+            outputDiv.innerHTML = "";
+            let i = 0;
+            const speed = 35;
+            function type() {
+                if (i < text.length) {
+                    outputDiv.innerHTML += text.charAt(i) === '\n' ? '<br>' : text.charAt(i);
+                    i++;
+                    setTimeout(type, speed);
+                } else {
+                    outputDiv.innerHTML += '<span class="blinking">_</span>';
+                }
+            }
+            type();
+        }
+
+        // دالة التحدث بالصوت الإنجليزي
+        function speak(text) {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            utterance.pitch = 0.75; // صوت عميق وكلاسيكي
+            utterance.rate = 0.9;   // سرعة هادئة
+
+            utterance.onstart = () => animateMouth(true);
+            utterance.onend = () => animateMouth(false);
+            utterance.onerror = () => animateMouth(false);
+
+            typeText(text);
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // جلب إجابة ذكية عبر الإنترنت (مجاني بدون تسجيل)
+        async function fetchAIResponse(prompt) {
+    outputDiv.innerHTML = "PROCESSING...<span class='blinking'>_</span>";
+    try {
+        const response = await fetch('http://127.0.0', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: prompt })
+        });
+        const data = await response.json();
+        speak(data.reply.trim());
+    } catch (error) {
+        speak("CONNECTION ERROR. LOCAL SERVER OFFLINE.");
+    }
+}
+
+
+        function handleInput() {
+            const input = document.getElementById('userInput');
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = "";
+            fetchAIResponse(text);
+        }
+
+        // التعرف على الصوت عبر الميكروفون
+        function startListening() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                speak("MICROPHONE NOT SUPPORTED IN THIS BROWSER.");
+                return;
+            }
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'en-US';
+            document.getElementById('micBtn').innerText = "LISTENING...";
+            
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                document.getElementById('micBtn').innerText = "SPEAK";
+                fetchAIResponse(transcript);
+            };
+            recognition.onerror = () => {
+                document.getElementById('micBtn').innerText = "SPEAK";
+                speak("AUDIO INPUT FAILED.");
+            };
+            recognition.start();
+        }
+
+        // وضع ملء الشاشة
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        }
+    </script>
+</body>
+</html>
